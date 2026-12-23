@@ -125,7 +125,7 @@ public sealed partial class ResearchTreeConsoleMenu : FancyWindow
 
     private static bool IsSame(ResearchTreeNode a, ResearchTreeNode b)
     {
-        return a.Technology == b.Technology && a.Status == b.Status && HasSamePlace(a, b);
+        return a.Technology == b.Technology && a.Status == b.Status && a.Cost == b.Cost && HasSamePlace(a, b);
     }
 
     private void UpdateHeader(ResearchTreeBoundInterfaceState state)
@@ -248,8 +248,8 @@ public sealed partial class ResearchTreeConsoleMenu : FancyWindow
         UpdateAccess();
 
         CostLabel.Visible = technology != null;
-        if (technology != null)
-            CostLabel.SetMarkup(Loc.GetString("research-console-cost", ("amount", technology.Cost)));
+        if (node.Cost is { } cost)
+            CostLabel.SetMarkup(Loc.GetString("research-console-cost", ("amount", cost)));
 
         UpdatePrerequisites(node);
         UpdateUnlocks(technology);

@@ -82,7 +82,10 @@ public sealed partial class ResearchSystem
 
         AddTechnology(serverEnt.Value, prototype);
         TrySetMainDiscipline(prototype, serverEnt.Value);
-        ModifyServerPoints(serverEnt.Value, -prototype.Cost);
+        // Polonium: experiments make technologies cheaper, and research opens new ones to experiment on
+        ModifyServerPoints(serverEnt.Value, -_experiments.GetCost(serverEnt.Value, prototype));
+        _experiments.Refresh(serverEnt.Value);
+        // Polonium end
         // UpdateTechnologyCards(serverEnt.Value); // Polonium: consoles show a tree, and the networked cards would reveal hidden technologies
 
         _adminLog.Add(LogType.Action, LogImpact.Medium,
@@ -148,7 +151,7 @@ public sealed partial class ResearchSystem
         if (!Resolve(uid, ref client, ref database, false))
             return false;
 
-        if (!TryGetClientServer(uid, out _, out var serverComp, client))
+        if (!TryGetClientServer(uid, out var server, out var serverComp, client)) // Polonium: server for the price
             return false;
 
         if (!IsTechnologyAvailable(database, technology))
@@ -159,7 +162,7 @@ public sealed partial class ResearchSystem
             return false;
         // Polonium end
 
-        if (technology.Cost > serverComp.Points)
+        if (_experiments.GetCost(server.Value, technology) > serverComp.Points) // Polonium: experiment discounts
             return false;
 
         return true;

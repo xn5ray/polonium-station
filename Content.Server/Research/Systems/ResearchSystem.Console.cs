@@ -15,6 +15,7 @@ public sealed partial class ResearchSystem
     [Dependency] private EmagSystem _emag = default!;
     [Dependency] private IdentitySystem _identity = default!;
     [Dependency] private ResearchTreeSystem _researchTree = default!; // Polonium: research tree
+    [Dependency] private ResearchExperimentSystem _experiments = default!; // Polonium: experiment discounts
 
     private void InitializeConsole()
     {
@@ -46,13 +47,14 @@ public sealed partial class ResearchSystem
         if (!UnlockTechnology(uid, args.Id, act))
             return;
 
-        if (!_emag.CheckFlag(uid, EmagType.Interaction))
+        if (!_emag.CheckFlag(uid, EmagType.Interaction)
+            && TryGetClientServer(uid, out var researchServer, out _)) // Polonium: server for the price
         {
 
             var message = Loc.GetString(
                 "research-console-unlock-technology-radio-broadcast",
                 ("technology", Loc.GetString(technologyPrototype.Name)),
-                ("amount", technologyPrototype.Cost),
+                ("amount", _experiments.GetCost(researchServer.Value, technologyPrototype)),
                 ("approver", _identity.GetIdentityShortInfo(act, uid) ?? string.Empty)
             );
             _radio.SendRadioMessage(uid, message, component.AnnouncementChannel, uid, escapeMarkup: false);
@@ -78,7 +80,7 @@ public sealed partial class ResearchSystem
         if (TryGetClientServer(uid, out var server, out var serverComponent, clientComponent) && TryComp(server, out database))
             points = serverComponent.Points;
 
-        var state = _researchTree.GetConsoleState(database, points);
+        var state = _researchTree.GetConsoleState(server, database, points);
         // Polonium end
 
         _uiSystem.SetUiState(uid, ResearchConsoleUiKey.Key, state);

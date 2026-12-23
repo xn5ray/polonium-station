@@ -19,6 +19,7 @@ public sealed partial class ResearchTreeSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private ResearchExperimentSystem _experiments = default!;
     [Dependency] private ResearchSystem _research = default!;
 
     private ResearchTree? _tree;
@@ -99,10 +100,10 @@ public sealed partial class ResearchTreeSystem : EntitySystem
     /// <summary>
     /// What a console shows for a research server. Hidden technologies are not identified in any way.
     /// </summary>
-    /// <param name="database">Null if the console has no server.</param>
-    public ResearchTreeBoundInterfaceState GetConsoleState(TechnologyDatabaseComponent? database, int points)
+    /// <param name="server">Null if the console has no server.</param>
+    public ResearchTreeBoundInterfaceState GetConsoleState(EntityUid? server, TechnologyDatabaseComponent? database, int points)
     {
-        if (database == null)
+        if (server == null || database == null)
             return new ResearchTreeBoundInterfaceState(points, null, [], []);
 
         var tree = GetTree();
@@ -120,13 +121,15 @@ public sealed partial class ResearchTreeSystem : EntitySystem
                            || entry.Prerequisites.Count == 0
                            || entry.Prerequisites.Any(unlocked.Contains);
 
+            var cost = _experiments.GetCost(server.Value, technology);
             nodes[i] = new ResearchTreeNode(
                 revealed ? (ProtoId<TechnologyPrototype>?) entry.Technology : null,
                 technology.Discipline,
                 technology.Tier,
                 entry.Position,
-                revealed ? GetStatus(entry, technology, database, unlocked, openTiers, points) : ResearchTreeStatus.Unknown,
-                entry.Prerequisites.Select(tree.IndexOf).ToArray());
+                revealed ? GetStatus(entry, technology, database, unlocked, openTiers, cost, points) : ResearchTreeStatus.Unknown,
+                entry.Prerequisites.Select(tree.IndexOf).ToArray(),
+                revealed ? cost : null);
         }
 
         var tiers = database.SupportedDisciplines
@@ -142,6 +145,7 @@ public sealed partial class ResearchTreeSystem : EntitySystem
         TechnologyDatabaseComponent database,
         HashSet<ProtoId<TechnologyPrototype>> unlocked,
         Dictionary<string, int> openTiers,
+        int cost,
         int points)
     {
         if (unlocked.Contains(entry.Technology))
@@ -157,7 +161,7 @@ public sealed partial class ResearchTreeSystem : EntitySystem
         if (technology.Tier > openTier)
             return ResearchTreeStatus.TierClosed;
 
-        return technology.Cost > points ? ResearchTreeStatus.TooExpensive : ResearchTreeStatus.Available;
+        return cost > points ? ResearchTreeStatus.TooExpensive : ResearchTreeStatus.Available;
     }
 
     private static bool IsLockedByMainDiscipline(TechDisciplinePrototype discipline, int tier, TechnologyDatabaseComponent database)
